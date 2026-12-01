@@ -4,11 +4,13 @@
  * Adds one anonymous count per page load, so the reach of the tool can be
  * reported. Check a document runs entirely in the browser and never calls the
  * Worker, so without this the tool's main feature would be invisible in any
- * usage figures.
+ * usage figures. Check a document also sends one count per check (countUse,
+ * 2 December 2026), because a page view alone cannot tell ten checks from none.
  *
- * What is sent: the page name, and the hostname of whatever linked you here.
- * That is all. No text, no file names, nothing about the document being
- * checked, and nothing is stored on the device - no cookies and no local
+ * What is sent: the page name and the hostname of whatever linked you here,
+ * or for a check only its name (check-docx, check-paste and so on). That is
+ * all. No text, no file names, nothing about the document being checked,
+ * and nothing is stored on the device - no cookies and no local
  * storage, which is what makes a returning visitor uncountable by design.
  * The Worker adds the country, state and network name from the connection
  * itself; see record() in ../worker/worker.js.
@@ -54,23 +56,25 @@ function referrerHost() {
     }
 }
 
-function countPageView() {
-    if (!WORKER_URL) return;
-    // Honour the browser's own privacy signals, and skip automated loads:
-    // a crawler or a prerender is not a reader.
+/**
+ * Honour the browser's own privacy signals, and skip automated loads: a
+ * crawler or a prerender is not a reader. Shared by page views and checks.
+ */
+function mayCount() {
+    if (!WORKER_URL) return false;
     const n = navigator;
-    if (n.doNotTrack === '1' || n.globalPrivacyControl || n.webdriver) return;
-    if (document.visibilityState === 'prerender') return;
+    if (n.doNotTrack === '1' || n.globalPrivacyControl || n.webdriver) return false;
+    return document.visibilityState !== 'prerender';
+}
 
-    const ref = referrerHost();
+function send(query) {
     // Query string, not a body: that keeps this a CORS-simple request, so it
-    // costs ONE request per page load rather than a preflight and then a POST.
-    const url = WORKER_URL + '/api/beacon?p=' + encodeURIComponent(pageName()) +
-        (ref ? '&r=' + encodeURIComponent(ref) : '');
-
+    // costs ONE request rather than a preflight and then a POST.
+    const url = WORKER_URL + '/api/beacon?' + query;
     try {
         // sendBeacon survives a fast click away from the page; keepalive is the
         // fallback for anything that does not have it.
+        const n = navigator;
         if (!(n.sendBeacon && n.sendBeacon(url))) {
             fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors' })
                 .catch(() => {});
@@ -78,6 +82,30 @@ function countPageView() {
     } catch {
         // Never let a counter surface as an error to the reader.
     }
+}
+
+function countPageView() {
+    if (!mayCount()) return;
+    const ref = referrerHost();
+    send('p=' + encodeURIComponent(pageName()) +
+        (ref ? '&r=' + encodeURIComponent(ref) : ''));
+}
+
+/**
+ * One anonymous count for a check on Check a document (2 December 2026), so
+ * the page's real use is visible: a page view alone cannot tell ten checks
+ * from none. `name` is one of the Worker's allow-list - check-docx,
+ * check-paste, check-sample, check-example, download - and that name is ALL
+ * that is sent. Nothing about the document: no text, no file name, no size,
+ * nothing the check found. The About page's 'Measuring use' entry says so.
+ *
+ * ?nocount tags it 'zz-', exactly as it tags the page view.
+ */
+export function countUse(name) {
+    if (!mayCount()) return;
+    const tagged = new URLSearchParams(location.search).has('nocount')
+        ? 'zz-' + name : name;
+    send('e=' + encodeURIComponent(tagged));
 }
 
 countPageView();

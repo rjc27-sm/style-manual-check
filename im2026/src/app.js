@@ -6,14 +6,20 @@
  *      else as Word review comments (formatting preserved).
  *   2. Quick text check - paste plain text for an instant check.
  * Everything on this page runs entirely in the browser against the
- * deterministic rule engine - no model, no network, no calls to any AI
- * service. The document never leaves the browser.
+ * deterministic rule engine - no model and no calls to any AI service. The
+ * document never leaves the browser. The only network calls are anonymous
+ * counts (src/beacon.js): one per page view and one per check, carrying a
+ * name and nothing about the document.
  */
 
 import { RULES } from '../../src/rules.js';
 import { LIST_RULES } from '../../src/list-analysis.js';
 import { loadDocx, annotateDocx } from '../../src/docx-annotate.js';
 import { planTrackedChanges } from './track-plan.js';
+// The page-view beacon, plus one anonymous count per check (2 Dec 2026).
+// Same module instance as index.html's own <script>, so the page view is
+// still counted once. Only a check NAME is ever sent - see beacon.js.
+import { countUse } from './beacon.js';
 
 const state = {
     mode: 'document',        // 'document' | 'text'
@@ -147,11 +153,15 @@ async function handleFile(file) {
         showError('Please choose a Word document (.docx). Older .doc files are not supported – save as .docx first.');
         return;
     }
-    await checkBuffer(file.name, () => file.arrayBuffer());
+    await checkBuffer(file.name, () => file.arrayBuffer(), 'check-docx');
 }
 
-/** Shared document pipeline: uploaded file and fetched sample both land here. */
-async function checkBuffer(name, getBuffer) {
+/**
+ * Shared document pipeline: uploaded file and fetched sample both land here.
+ * `use` is the anonymous count sent once the check has worked: 'check-docx'
+ * or 'check-sample'. A failed read sends nothing.
+ */
+async function checkBuffer(name, getBuffer, use) {
     showError('');
     $('file-name').textContent = name;
     $('results-section').hidden = true;
@@ -164,6 +174,7 @@ async function checkBuffer(name, getBuffer) {
         state.issues = runRules(state.loaded.fullText, state.loaded);
         renderResults();
         $('download-section').hidden = state.issues.length === 0;
+        countUse(use);
     } catch (err) {
         console.error(err);
         showError('Could not read that file. ' + (err.message || ''));
@@ -178,7 +189,7 @@ function checkSample() {
         const res = await fetch('assets/sample-briefing.docx');
         if (!res.ok) throw new Error('The sample could not be fetched (' + res.status + ').');
         return res.arrayBuffer();
-    });
+    }, 'check-sample');
 }
 
 async function downloadAnnotated() {
@@ -205,6 +216,7 @@ async function downloadAnnotated() {
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        countUse('download');
         const parts = [];
         if (changeCount > 0) {
             parts.push(changeCount +
@@ -242,10 +254,11 @@ const EXAMPLE_TEXT =
 
 function loadExampleText() {
     $('text-input').value = EXAMPLE_TEXT;
-    checkPastedText();
+    checkPastedText('check-example');
 }
 
-function checkPastedText() {
+/** `use` is the anonymous count: 'check-example' for the built-in example. */
+function checkPastedText(use = 'check-paste') {
     const text = $('text-input').value;
     if (!text.trim()) {
         state.issues = [];
@@ -255,6 +268,7 @@ function checkPastedText() {
     const { headingLines, listLines } = buildHeuristicSets(text);
     state.issues = runRules(text, { headingLines, listLines });
     renderResults();
+    countUse(use);
 }
 
 // ---------------- Rendering ----------------
@@ -425,7 +439,8 @@ function init() {
     $('sample-btn').addEventListener('click', checkSample);
     $('example-text-btn').addEventListener('click', loadExampleText);
     $('download-btn').addEventListener('click', downloadAnnotated);
-    $('check-text-btn').addEventListener('click', checkPastedText);
+    // Wrapped: a bare listener would pass the click event in as the count name.
+    $('check-text-btn').addEventListener('click', () => checkPastedText());
 
     $('category-filter').addEventListener('change', e => {
         state.categoryFilter = e.target.value;

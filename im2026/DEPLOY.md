@@ -124,6 +124,17 @@ no server and no login. Gitignored for the same reason as the reader: the
 output carries agency network names. A saved dashboard also outlives the
 three-month retention window, so keep the ones that matter.
 
+**Checks on Check a document** (2 December 2026). A page view cannot tell ten
+checks from none, so Check a document also sends one count per check through the
+same beacon (`/api/beacon?e=<name>`). The Worker records it as kind `check`
+(blob1) and accepts only five names: `check-docx`, `check-paste`,
+`check-sample`, `check-example` and `download`. Anything else is dropped, so the
+parameter cannot carry free text. Nothing about the document is sent. Checks
+are kept OUT of page views and out of the Networks and States sections
+(`REQUESTS` in both readers), so those stay comparable with earlier months.
+**Deploy the Worker before the site**: an old Worker ignores `e` and records the
+request as an extra page view.
+
 Your own bookmark skews the page figures. Open the page as
 `index.html?nocount=1` and that load is recorded as `zz-index`, which every
 reader already excludes. It tags that page load only, stores nothing, and needs

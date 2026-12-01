@@ -743,6 +743,12 @@ async function noteBlocked(env, key) {
 const NON_NAME = /[^a-z0-9_-]/gi;
 const SCHEME = /^https?:\/\//;
 const HOSTNAME_ONLY = /^[a-z0-9.-]{1,64}$/;
+// The only check names the beacon records (see src/beacon.js countUse()).
+// The sample and example are kept apart from real checks: they show people
+// trying the tool, not using it. Never name one with three characters
+// starting with 't' - the readers' REAL filter drops `t__` (22 Aug test round).
+const CHECK_NAMES = new Set(['check-docx', 'check-paste', 'check-sample',
+                             'check-example', 'download']);
 
 /**
  * A one-way daily code standing in for one visitor.
@@ -867,10 +873,23 @@ export default {
             // A REAL origin check. corsHeaders() only shapes a response header,
             // which stops a browser reading an answer, not sending a request.
             if (!permitted.length || permitted.includes(origin)) {
-                const page = (url.searchParams.get('p') || '')
-                    .replace(NON_NAME, '').slice(0, 32);
-                record(env, request, 'page', page || 'unknown', 'ok', uid,
-                       refHost(url.searchParams.get('r'), origin.replace(SCHEME, '')));
+                const use = url.searchParams.get('e');
+                if (use !== null) {
+                    // A check on Check a document (2 December 2026): kind
+                    // 'check', and only a name from the allow-list - never
+                    // anything about the document. An unknown name is dropped
+                    // rather than recorded, so this cannot become a free-text
+                    // channel. 'zz-' is the ?nocount tag, as for page views.
+                    const bare = use.replace(/^zz-/, '');
+                    if (CHECK_NAMES.has(bare)) {
+                        record(env, request, 'check', use, 'ok', uid, '');
+                    }
+                } else {
+                    const page = (url.searchParams.get('p') || '')
+                        .replace(NON_NAME, '').slice(0, 32);
+                    record(env, request, 'page', page || 'unknown', 'ok', uid,
+                           refHost(url.searchParams.get('r'), origin.replace(SCHEME, '')));
+                }
             }
             return new Response(null, { status: 204, headers: cors });
         }
