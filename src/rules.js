@@ -4945,7 +4945,7 @@ const RULES = [
 
     // ==================== BATCH 7 - COVERAGE AUDIT, TIER 2 (November 2026) ====================
     // The tier 2 rules Jen chose (AUDIT-rule-coverage.md section 3a): each was
-    // prototyped on the Style Manual, the AIHW web corpus and 31 WAIHW Word
+    // prototyped on the Style Manual, the AIHW web corpus and 31 real-world Word
     // documents first. Contested ones were left out on purpose.
     {
         id: 'inclusive-he-or-she',

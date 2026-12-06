@@ -160,7 +160,7 @@ export async function loadDocx(arrayBuffer, env) {
     }
     // Some tools write a byte-order mark before the XML declaration, which
     // a strict parser rejects ('xml declaration only at the start'). Found
-    // on a real AIHW document, 22 Nov 2026.
+    // on a real-world Word document, 22 Nov 2026.
     const xml = (await docFile.async('string')).replace(/^﻿/, '');
     const parser = new E.DOMParser();
     const doc = parser.parseFromString(xml, 'application/xml');

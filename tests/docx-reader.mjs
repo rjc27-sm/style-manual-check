@@ -68,7 +68,7 @@ const body =
     table(true) +
     para('The end.');
 
-// A byte-order mark before the declaration, as one real AIHW document had
+// A byte-order mark before the declaration, as one real-world Word document had
 const documentXml = '﻿<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:document ' + NS + '><w:body>' + body + '</w:body></w:document>';
 
