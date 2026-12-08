@@ -16,10 +16,22 @@ import { RULES } from '../../src/rules.js';
 import { LIST_RULES } from '../../src/list-analysis.js';
 import { loadDocx, annotateDocx } from '../../src/docx-annotate.js';
 import { planTrackedChanges } from './track-plan.js';
-// The page-view beacon, plus one anonymous count per check (2 Dec 2026).
-// Same module instance as index.html's own <script>, so the page view is
-// still counted once. Only a check NAME is ever sent - see beacon.js.
-import { countUse } from './beacon.js';
+// One anonymous count per check (2 Dec 2026). Only a check NAME is ever
+// sent - see beacon.js.
+//
+// Loaded DYNAMICALLY, never with a static import (8 Dec 2026). A static
+// import makes the whole page depend on beacon.js (and the ai.js it imports):
+// if an agency web filter blocks either file, or a proxy serves a stale
+// beacon.js without countUse, the import fails, this module never runs, and
+// every button on the page is dead. That is what happened on a work laptop
+// the day before a demo. Counting must never be able to break the checker,
+// so a failed load simply leaves countUse as a no-op. Same URL as
+// index.html's own <script>, so it is the same module instance and the page
+// view is still counted once.
+let countUse = () => {};
+import('./beacon.js')
+    .then(m => { if (typeof m.countUse === 'function') countUse = m.countUse; })
+    .catch(() => {});
 
 const state = {
     mode: 'document',        // 'document' | 'text'
