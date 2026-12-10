@@ -1186,8 +1186,15 @@ const RULES = [
                     // their own capitals, so they are not evidence either
                     // way. Each of their words becomes a marker in a copy,
                     // which keeps the word positions the same.
-                    const scanWords = markHeadingProperNouns(trimmed).split(/\s+/);
-                    for (let i = 1; i < words.length; i++) {
+                    //
+                    // A typed number or label ('1.', '1.2', '(a)', 'Part 1',
+                    // 'Appendix A') is set aside first, so the word after it
+                    // is the first word. Without this, '1. Background and
+                    // scope' read 'Background' as a mid-heading capital.
+                    const { label, rest } = splitHeadingLabel(trimmed);
+                    const restWords = rest.split(/\s+/);
+                    const scanWords = markHeadingProperNouns(rest).split(/\s+/);
+                    for (let i = 1; i < restWords.length; i++) {
                         const word = scanWords[i];
                         if (word === PROPER_NOUN_MARK) continue;
                         const wordLower = word.toLowerCase().replace(/[^a-z]/g, '');
@@ -1219,7 +1226,17 @@ const RULES = [
                         (hasHeadingStyle && capitalizedCount >= 1 && ratioOk);
                     if (titleCase) {
                         // Convert to sentence case: first letter caps, rest lowercase (except acronyms)
-                        const sentenceCase = restoreHeadingProperNouns(toSentenceCase(trimmed), trimmed);
+                        // With a label, the label is kept as typed and so is the
+                        // first word after it ('10 ways to save' stays lower
+                        // case); only the later words are lowered.
+                        let sentenceCase;
+                        if (label) {
+                            const converted = toSentenceCase(rest).split(' ');
+                            converted[0] = restWords[0];
+                            sentenceCase = label + restoreHeadingProperNouns(converted.join(' '), rest);
+                        } else {
+                            sentenceCase = restoreHeadingProperNouns(toSentenceCase(trimmed), trimmed);
+                        }
                         const issue = {
                             found: trimmed,
                             suggestion: sentenceCase,
@@ -5610,6 +5627,26 @@ function markHeadingProperNouns(text) {
         out = out.replace(re, m => m.replace(/\S+/g, PROPER_NOUN_MARK));
     }
     return out;
+}
+
+// A number or label typed in front of a heading: '1.', '1.2', '1.2.3', '2',
+// '1)', '(1)', '(a)', 'A.', 'iv.', 'IV)', and a keyword plus number or letter
+// ('Part 1', 'Chapter 3', 'Section 2.1', 'Appendix A', 'Attachment B:').
+// A single letter needs a stop or bracket, so a heading that opens on the
+// article 'A' ('A Guide to Services') is not a label. Word's automatic
+// numbering is not in the text at all, so this only ever sees typed labels.
+const HEADING_LABEL = new RegExp('^(?:' + [
+    '(?:Part|Chapter|Section|Appendix|Attachment|Annex|Annexure|Schedule|Module|Step|Stage|Phase)' +
+        '\\s+(?:\\d+(?:\\.\\d+)*|[A-Z]|[IVXLC]+)[.:)]?',
+    '\\(?\\d+(?:\\.\\d+)*[.):]?',
+    '\\(?[A-Za-z][.)]',
+    '\\(?(?:[ivxlc]+|[IVXLC]+)[.)]'
+].join('|') + ')\\s+(?=\\S)');
+
+function splitHeadingLabel(text) {
+    const m = HEADING_LABEL.exec(text);
+    if (!m) return { label: '', rest: text };
+    return { label: m[0], rest: text.slice(m[0].length) };
 }
 
 // Put the writer's capitals back on any proper noun the sentence-case

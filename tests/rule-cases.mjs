@@ -647,6 +647,51 @@ const CTX_CASES = [
         { boldLines: new Set([0]) }, true, 'Background and context'],
     ['heading-title-case', 'Report on program delivery',
         { boldLines: new Set([0]) }, false],
+    // A typed number or label is set aside, so the word after it is the
+    // first word (tester report, 10 Dec 2026: '1. Background and scope'
+    // was flagged and the fix gave '1. background and scope')
+    ['heading-title-case', '1. Background and scope',
+        { headingLines: new Set([0]) }, false],
+    ['heading-title-case', '1.2 Background and scope',
+        { headingLines: new Set([0]) }, false],
+    ['heading-title-case', '1.2.3 Data sources and methods',
+        { headingLines: new Set([0]) }, false],
+    ['heading-title-case', '2 Methods and data',
+        { headingLines: new Set([0]) }, false],
+    ['heading-title-case', '(a) Background and scope',
+        { headingLines: new Set([0]) }, false],
+    ['heading-title-case', 'A. Background and scope',
+        { headingLines: new Set([0]) }, false],
+    ['heading-title-case', 'iv. Background and scope',
+        { headingLines: new Set([0]) }, false],
+    ['heading-title-case', 'Part 1 Background and scope',
+        { headingLines: new Set([0]) }, false],
+    ['heading-title-case', 'Appendix A Data sources',
+        { headingLines: new Set([0]) }, false],
+    ['heading-title-case', 'Attachment B: Terms of reference',
+        { headingLines: new Set([0]) }, false],
+    // ...and a real title-case heading after a label is still caught, with
+    // the label and the first word kept
+    ['heading-title-case', '1. Executive Summary',
+        { headingLines: new Set([0]) }, true, '1. Executive summary'],
+    // A typed tab after the number (the .docx reader keeps it as \t)
+    ['heading-title-case', '1.\tBackground and scope',
+        { headingLines: new Set([0]) }, false],
+    ['heading-title-case', '1.\tExecutive Summary',
+        { headingLines: new Set([0]) }, true, '1.\tExecutive summary'],
+    ['heading-title-case', '1. Background And Scope',
+        { headingLines: new Set([0]) }, true, '1. Background and scope'],
+    ['heading-title-case', '(a) Key Findings For The Year',
+        { headingLines: new Set([0]) }, true, '(a) Key findings for the year'],
+    ['heading-title-case', 'Part 2 Health Services in New South Wales',
+        { headingLines: new Set([0]) }, true, 'Part 2 Health services in New South Wales'],
+    ['heading-title-case', '10 ways to Save',
+        { headingLines: new Set([0]) }, true, '10 ways to save'],
+    ['heading-title-case', '1. Key Numbers Summary',
+        { boldLines: new Set([0]) }, true, '1. Key numbers summary'],
+    // The article 'A' with no stop is a word, not a label
+    ['heading-title-case', 'A Guide to Services',
+        { headingLines: new Set([0]) }, true, 'A guide to services'],
 
     // ---- abbrev-first-use-not-expanded: a title is not the first use ----
     ['abbrev-first-use-not-expanded',
